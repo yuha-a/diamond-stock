@@ -1,0 +1,22 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'YOUR_GOOGLE_EMAIL@example.com';
+    }
+    match /users/{uid}/stock/{docId} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['rev','op','deleted','payload'])
+        && request.resource.data.rev is string
+        && request.resource.data.op == request.resource.data.rev
+        && request.resource.data.deleted is bool
+        && ((request.resource.data.deleted && !('payload' in request.resource.data))
+          || (!request.resource.data.deleted && request.resource.data.payload is map));
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
