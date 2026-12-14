@@ -1,12 +1,9 @@
 let sdk, auth, db, config;
 export const missingConfig = () => {
   const c = window.DIAMOND_STOCK_CONFIG;
-  return [
-    ...["apiKey", "projectId", "authDomain", "appId"]
-      .filter((k) => !String(c?.firebase?.[k] || "").trim())
-      .map((k) => "firebase." + k),
-    ...(!String(c?.allowedEmail || "").trim() ? ["allowedEmail"] : []),
-  ];
+  return ["apiKey", "projectId", "authDomain", "appId"]
+    .filter((k) => !String(c?.firebase?.[k] || "").trim())
+    .map((k) => "firebase." + k);
 };
 export const configured = () => missingConfig().length === 0;
 export async function init(onUser) {
@@ -27,7 +24,7 @@ export async function init(onUser) {
     if (
       u &&
       (!u.emailVerified ||
-        u.email?.toLowerCase() !== config.allowedEmail.trim().toLowerCase())
+        !u.providerData.some((p) => p.providerId === "google.com"))
     ) {
       await b.signOut(auth);
       onUser(null, "許可されていないアカウントです。");

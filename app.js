@@ -1,6 +1,6 @@
 import * as M from "./model.js";
-import * as DB from "./storage.js";
-import * as Cloud from "./cloud.js?v=103";
+import * as DB from "./storage.js?v=104";
+import * as Cloud from "./cloud.js?v=104";
 const $ = (id) => document.getElementById(id),
   main = $("main"),
   dialog = $("dialog"),
@@ -338,7 +338,7 @@ function settingsPage() {
     )
     .join(
       "",
-    )}</div><p class="muted subhead">ブラックはダーク配色です。ほかの背景色は表示モードを切り替えられます。</p></div><div class="card"><h3>ラベル管理</h3><div class="actions">${btn("服のラベル", "labels", attr("kind", "clothes"))}${btn("コスメのラベル", "labels", attr("kind", "cosme"))}</div></div><div class="card"><h3>バックアップ</h3><p class="muted">写真と設定を含め、JSONとして保存します。復元は同じIDの商品を上書きし、ほかの商品は維持します。</p><div class="actions">${btn("書き出し", "export")}${btn("読み込み", "import")}</div><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p class="muted" style="text-align:center;margin:22px">diamond-stock v1.0.3</p>`;
+    )}</div><p class="muted subhead">ブラックはダーク配色です。ほかの背景色は表示モードを切り替えられます。</p></div><div class="card"><h3>ラベル管理</h3><div class="actions">${btn("服のラベル", "labels", attr("kind", "clothes"))}${btn("コスメのラベル", "labels", attr("kind", "cosme"))}</div></div><div class="card"><h3>バックアップ</h3><p class="muted">写真と設定を含め、JSONとして保存します。復元は同じIDの商品を上書きし、ほかの商品は維持します。</p><div class="actions">${btn("書き出し", "export")}${btn("読み込み", "import")}</div><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p class="muted" style="text-align:center;margin:22px">diamond-stock v1.0.4</p>`;
 }
 function labelManager(kind) {
   show(
@@ -995,6 +995,10 @@ document.addEventListener("click", async (e) => {
           toast("未同期の変更があります。先に同期してください。");
           return;
         }
+        if (syncing) {
+          toast("同期中です。");
+          return;
+        }
         await Cloud.signOut();
         break;
       case "offlineLogout":
@@ -1013,6 +1017,7 @@ document.addEventListener("click", async (e) => {
   }
 });
 async function authChanged(u, error) {
+  const previous = account;
   user = u;
   authSettled = true;
   if (error) cloudError = error;
@@ -1021,6 +1026,10 @@ async function authChanged(u, error) {
   else localStorage.removeItem("diamond-stock-account");
   if (account !== key) await switchAccount(key);
   else render();
+  if (!u && previous !== "local") {
+    const cached = await DB.load(previous);
+    if (!Object.keys(cached?.pending || {}).length) await DB.remove(previous);
+  }
   if (u && navigator.onLine) await synchronize();
 }
 async function boot() {
