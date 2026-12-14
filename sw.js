@@ -1,13 +1,13 @@
-const CACHE = "diamond-stock-v1.0.2";
+const CACHE = "diamond-stock-v1.0.3";
 const CORE = [
   "./",
   "./index.html",
-  "./style.css",
-  "./app.js",
+  "./style.css?v=103",
+  "./app.js?v=103",
   "./model.js",
   "./storage.js",
-  "./cloud.js",
-  "./firebase-config.js",
+  "./cloud.js?v=103",
+  "./firebase-config.js?v=103",
   "./manifest.webmanifest",
   "./icon-192.png",
   "./icon-512.png",
@@ -49,7 +49,7 @@ self.addEventListener("fetch", (e) => {
   )
     return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: "no-cache" })
       .then((r) => {
         if (r.ok) {
           const copy = r.clone();
@@ -60,9 +60,11 @@ self.addEventListener("fetch", (e) => {
       .catch(
         async () =>
           (await caches.match(e.request)) ||
-          (await caches.match(
-            new URL("./index.html", self.registration.scope).href,
-          )),
+          (e.request.mode === "navigate"
+            ? await caches.match(
+                new URL("./index.html", self.registration.scope).href,
+              )
+            : Response.error()),
       ),
   );
 });

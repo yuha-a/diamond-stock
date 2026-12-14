@@ -1,6 +1,6 @@
 import * as M from "./model.js";
 import * as DB from "./storage.js";
-import * as Cloud from "./cloud.js";
+import * as Cloud from "./cloud.js?v=103";
 const $ = (id) => document.getElementById(id),
   main = $("main"),
   dialog = $("dialog"),
@@ -52,7 +52,7 @@ const opts = (obj, val) =>
     )
     .join("");
 const field = (label, html, wide = false) =>
-  `<label class="field ${wide ? "wide" : ""}"><span>${label}</span>${html}</label>`;
+  `<label class="field ${wide ? "wide" : ""} ${html.includes('type="date"') ? "date-field wide" : ""}"><span>${label}</span>${html}</label>`;
 const input = (name, value = "", type = "text", extra = "") =>
   `<input name="${name}" type="${type}" value="${esc(value)}" ${extra}>`;
 const select = (name, obj, val, extra = "") =>
@@ -110,7 +110,11 @@ function status() {
           : "同期済み"
       : account !== "local"
         ? "オフライン"
-        : "端末保存";
+        : cloudReady
+          ? "ログイン"
+          : Cloud.configured()
+            ? "接続確認"
+            : "端末保存";
 }
 function render() {
   if (!ready) return;
@@ -325,7 +329,7 @@ function duplicateHint() {
 function settingsPage() {
   const s = settings(),
     themeOptions = { inherit: "全体設定に合わせる", ...M.themes };
-  return `<h2>設定</h2><div class="card"><h3>アカウント・同期</h3><p class="muted subhead">${user ? esc(user.email) : account !== "local" ? "ログイン済み端末のオフラインデータ" : Cloud.configured() ? "ログインするとクラウドに同期できます。" : "Firebase未設定：端末保存モードで利用できます。"}</p>${cloudError ? `<p class="notice">${esc(cloudError)}</p>` : ""}<div class="actions">${user ? btn("今すぐ同期", "sync", "", "primary") + btn("ログアウト", "logout") : account !== "local" ? btn("再接続", "reload", "", "primary") + btn("端末データから退出", "offlineLogout") : cloudReady ? btn("Googleでログイン", "login", "", "primary") : btn("接続を再確認", "reload")}</div>${account !== "local" ? `<p class="muted">未同期：${Object.keys(state.pending).length} 件</p>` : ""}${state.conflict ? `<div class="notice">競合したデータ：${esc(state.conflict === "settings" ? "設定" : state.products[state.conflict]?.name || "削除した商品")}<div class="actions">${btn("端末の変更を採用", "resolveLocal")}${btn("クラウドを採用", "resolveCloud")}</div><p>選択したデータで置き換えます。先にバックアップすることを推奨します。</p></div>` : ""}</div><div class="card"><h3>カラー設定</h3><div class="fields">${field("背景・アプリテーマ", select("theme", M.themes, s.theme, "data-setting"))}${field("表示モード", select("dark", { system: "端末設定に合わせる", light: "ライト", dark: "ダーク" }, s.dark, "data-setting"))}${field("クローゼットのテーマ", select("clothes", themeOptions, s.sectionThemes.clothes, "data-section"))}${field("コスメのテーマ", select("cosme", themeOptions, s.sectionThemes.cosme, "data-section"))}${field("新規ラベルの標準色", select("labelColor", Object.fromEntries(Object.entries(M.colors).map(([k, v]) => [k, v[0]])), s.labelColor, "data-setting"), true)}</div><div class="swatches">${Object.entries(
+  return `<h2>設定</h2><div class="card"><h3>アカウント・同期</h3><p class="muted subhead">${user ? esc(user.email) : account !== "local" ? "ログイン済み端末のオフラインデータ" : Cloud.configured() ? "ログインするとクラウドに同期できます。" : "Firebase設定不足：" + Cloud.missingConfig().join("、")}</p>${cloudError ? `<p class="notice">${esc(cloudError)}</p>` : ""}<div class="actions">${user ? btn("今すぐ同期", "sync", "", "primary") + btn("ログアウト", "logout") : account !== "local" ? btn("再接続", "reload", "", "primary") + btn("端末データから退出", "offlineLogout") : btn("Googleでログイン", "login", "", "primary") + (!cloudReady ? btn("接続を再確認", "reload") : "")}</div>${account !== "local" ? `<p class="muted">未同期：${Object.keys(state.pending).length} 件</p>` : ""}${state.conflict ? `<div class="notice">競合したデータ：${esc(state.conflict === "settings" ? "設定" : state.products[state.conflict]?.name || "削除した商品")}<div class="actions">${btn("端末の変更を採用", "resolveLocal")}${btn("クラウドを採用", "resolveCloud")}</div><p>選択したデータで置き換えます。先にバックアップすることを推奨します。</p></div>` : ""}</div><div class="card"><h3>カラー設定</h3><div class="fields">${field("背景・アプリテーマ", select("theme", M.themes, s.theme, "data-setting"))}${field("表示モード", select("dark", { system: "端末設定に合わせる", light: "ライト", dark: "ダーク" }, s.dark, "data-setting"))}${field("クローゼットのテーマ", select("clothes", themeOptions, s.sectionThemes.clothes, "data-section"))}${field("コスメのテーマ", select("cosme", themeOptions, s.sectionThemes.cosme, "data-section"))}${field("新規ラベルの標準色", select("labelColor", Object.fromEntries(Object.entries(M.colors).map(([k, v]) => [k, v[0]])), s.labelColor, "data-setting"), true)}</div><div class="swatches">${Object.entries(
     M.colors,
   )
     .map(
@@ -334,7 +338,7 @@ function settingsPage() {
     )
     .join(
       "",
-    )}</div><p class="muted subhead">ブラックはダーク配色です。ほかの背景色は表示モードを切り替えられます。</p></div><div class="card"><h3>ラベル管理</h3><div class="actions">${btn("服のラベル", "labels", attr("kind", "clothes"))}${btn("コスメのラベル", "labels", attr("kind", "cosme"))}</div></div><div class="card"><h3>バックアップ</h3><p class="muted">写真と設定を含め、JSONとして保存します。復元は同じIDの商品を上書きし、ほかの商品は維持します。</p><div class="actions">${btn("書き出し", "export")}${btn("読み込み", "import")}</div><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p class="muted" style="text-align:center;margin:22px">diamond-stock v1.0.2</p>`;
+    )}</div><p class="muted subhead">ブラックはダーク配色です。ほかの背景色は表示モードを切り替えられます。</p></div><div class="card"><h3>ラベル管理</h3><div class="actions">${btn("服のラベル", "labels", attr("kind", "clothes"))}${btn("コスメのラベル", "labels", attr("kind", "cosme"))}</div></div><div class="card"><h3>バックアップ</h3><p class="muted">写真と設定を含め、JSONとして保存します。復元は同じIDの商品を上書きし、ほかの商品は維持します。</p><div class="actions">${btn("書き出し", "export")}${btn("読み込み", "import")}</div><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p class="muted" style="text-align:center;margin:22px">diamond-stock v1.0.3</p>`;
 }
 function labelManager(kind) {
   show(
@@ -969,6 +973,14 @@ document.addEventListener("click", async (e) => {
         location.reload();
         break;
       case "login":
+        if (!cloudReady) {
+          toast(
+            Cloud.configured()
+              ? "Firebase接続未完了です。設定の接続エラーを確認してください。"
+              : "設定不足：" + Cloud.missingConfig().join("、"),
+          );
+          return;
+        }
         if (
           products().length &&
           !confirm(
@@ -1023,7 +1035,8 @@ async function boot() {
         cloudReady = await Cloud.init(authChanged);
         render();
       } catch (e) {
-        cloudError = "Firebaseに接続できません。端末データは利用可能です。";
+        cloudError =
+          "Firebase接続エラー：" + (e.code || e.message || String(e));
         render();
       }
     }
@@ -1042,5 +1055,8 @@ document.addEventListener("visibilitychange", () => {
   if (!document.hidden && ready && !dialog.open) render();
 });
 if ("serviceWorker" in navigator && location.protocol !== "file:")
-  navigator.serviceWorker.register("./sw.js").catch(console.warn);
+  navigator.serviceWorker
+    .register("./sw.js", { updateViaCache: "none" })
+    .then((r) => r.update())
+    .catch(console.warn);
 boot();
