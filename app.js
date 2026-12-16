@@ -1,4 +1,4 @@
-import * as M from "./model.js";
+import * as M from "./model.js?v=105";
 import * as DB from "./storage.js?v=104";
 import * as Cloud from "./cloud.js?v=104";
 const $ = (id) => document.getElementById(id),
@@ -222,6 +222,17 @@ function home() {
     })
     .join("")}`;
 }
+function colorFilters(list, selected = []) {
+  const choices = [
+    ...new Set([...M.clothingColors(list), ...selected.filter(Boolean)]),
+    "",
+  ];
+  return `<fieldset class="wide color-filters"><legend>カラー（複数選択可）</legend><div class="color-options">${choices.map((c) => `<label><input type="checkbox" data-color-filter value="${esc(c)}" ${selected.includes(c) ? "checked" : ""}>${esc(c || "未設定")}</label>`).join("")}</div><p class="muted">選択なし：すべてのカラー</p></fieldset>`;
+}
+function colorSuggestions() {
+  const choices = M.clothingColors(products());
+  return `<datalist id="clothingColors">${choices.map((c) => `<option value="${esc(c)}"></option>`).join("")}</datalist><div class="color-options">${choices.map((c) => `<button type="button" class="secondary" data-color-suggestion="${esc(c)}">${esc(c)}</button>`).join("")}</div>`;
+}
 function catalog(kind) {
   const f = filter[kind],
     list = products().filter((p) => p.kind === kind),
@@ -233,7 +244,7 @@ function catalog(kind) {
     sizes = Object.fromEntries(
       [...new Set(list.map((p) => p.size).filter(Boolean))].map((s) => [s, s]),
     );
-  return `<div class="heading"><div><h2>${kindNames[kind]}</h2><p class="muted">${list.length} 商品 / ${list.reduce((s, p) => s + M.count(p), 0)} ${kind === "clothes" ? "着" : "個"}</p></div>${btn("＋ 商品登録", "new", attr("kind", kind), "primary")}</div><div class="card"><div class="filters"><div class="wide"><input id="query" aria-label="商品検索" placeholder="商品名・ブランド・購入店舗で検索" value="${esc(f.q || "")}"></div>${field("ラベル", select("label", { "": "すべて", ...labels }, f.label || "", "data-filter"))}${kind === "clothes" ? field("サイズ", select("size", { "": "すべて", ...sizes }, f.size || "", "data-filter")) : field("在庫・期限", select("status", { "": "すべて", opened: "開封済み", unopened: "未開封あり", near: "期限30日以内", expired: "期限超過" }, f.status || "", "data-filter"))}${field("購入日（開始）", input("from", f.from || "", "date", "data-filter"))}${field("購入日（終了）", input("to", f.to || "", "date", "data-filter"))}${field("並び替え", select("sort", { updated: "更新日", name: "商品名", brand: "ブランド", purchase: "購入日", qty: "所有数", price: "購入総額", ...(kind === "cosme" ? { expiry: "消費推奨期限" } : {}) }, f.sort || "updated", "data-filter"))}${field("表示順", select("dir", { desc: "降順", asc: "昇順" }, f.dir || "desc", "data-filter"))}</div><div class="row between" style="margin-top:9px">${btn("条件クリア", "clearFilter", "", "linkbtn")}${btn("ラベル管理", "labels", attr("kind", kind), "linkbtn")}</div></div><div class="toolbar"><span class="muted" id="resultCount"></span><div class="seg">${["grid", "list"].map((v) => btn(v === "grid" ? "グリッド" : "リスト", "view", attr("view", v), settings().views[kind] === v ? "active" : "")).join("")}</div></div><div id="itemResults" class="items ${settings().views[kind] === "list" ? "list" : ""}">${itemResults(kind)}</div>`;
+  return `<div class="heading"><div><h2>${kindNames[kind]}</h2><p class="muted">${list.length} 商品 / ${list.reduce((s, p) => s + M.count(p), 0)} ${kind === "clothes" ? "着" : "個"}</p></div>${btn("＋ 商品登録", "new", attr("kind", kind), "primary")}</div><div class="card"><div class="filters"><div class="wide"><input id="query" aria-label="商品検索" placeholder="商品名・ブランド・カラー・購入店舗で検索" value="${esc(f.q || "")}"></div>${field("ラベル", select("label", { "": "すべて", ...labels }, f.label || "", "data-filter"))}${kind === "clothes" ? field("サイズ", select("size", { "": "すべて", ...sizes }, f.size || "", "data-filter")) : field("在庫・期限", select("status", { "": "すべて", opened: "開封済み", unopened: "未開封あり", near: "期限30日以内", expired: "期限超過" }, f.status || "", "data-filter"))}${kind === "clothes" ? colorFilters(list, f.colors) : ""}${field("購入日（開始）", input("from", f.from || "", "date", "data-filter"))}${field("購入日（終了）", input("to", f.to || "", "date", "data-filter"))}${field("並び替え", select("sort", { updated: "更新日", name: "商品名", brand: "ブランド", purchase: "購入日", qty: "所有数", price: "購入総額", ...(kind === "cosme" ? { expiry: "消費推奨期限" } : { color: "カラー" }) }, f.sort || "updated", "data-filter"))}${field("表示順", select("dir", { desc: "降順", asc: "昇順" }, f.dir || "desc", "data-filter"))}</div><div class="row between" style="margin-top:9px">${btn("条件クリア", "clearFilter", "", "linkbtn")}${btn("ラベル管理", "labels", attr("kind", kind), "linkbtn")}</div></div><div class="toolbar"><span class="muted" id="resultCount"></span><div class="seg">${["grid", "list"].map((v) => btn(v === "grid" ? "グリッド" : "リスト", "view", attr("view", v), settings().views[kind] === v ? "active" : "")).join("")}</div></div><div id="itemResults" class="items ${settings().views[kind] === "list" ? "list" : ""}">${itemResults(kind)}</div>`;
 }
 function itemResults(kind) {
   const list = M.filtered(products(), kind, filter[kind]);
@@ -278,7 +289,7 @@ function productForm(kind, id = "") {
   photoDraft = p.photo || "";
   photoBusy = false;
   show(
-    `${title(id ? "商品情報を編集" : "新しい商品を登録", kindNames[kind])}<form id="productForm" ${attr("kind", kind)} ${attr("id", id)}><div class="photoarea row"><div id="photoPreview">${safePhoto(photoDraft) ? `<img class="preview" src="${photoDraft}">` : '<span class="muted">写真なし</span>'}</div><div class="grow">${field("写真（1枚）", '<input type="file" id="photoFile" accept="image/*">')}${btn("写真を外す", "removePhoto", "", "linkbtn")}</div></div><div class="fields">${field("商品名（必須）", input("name", p.name, "text", 'required maxlength="120"'), true)}${field("ブランド", input("brand", p.brand, "text", 'maxlength="120"'))}${field(kind === "clothes" ? "カラー" : "色番号・種類", input("color", p.color, "text", kind === "clothes" ? 'maxlength="80"' : 'maxlength="80" placeholder="例：しっとり、21N、シカ"'))}${kind === "cosme" ? field("内容量", input("volume", p.volume || "", "text", 'maxlength="60" placeholder="例：150ml、30g"')) : ""}${kind === "clothes" ? field("サイズ", input("size", p.size, "text", 'maxlength="60"')) + field("所有個数", input("qty", p.qty, "number", 'required min="1" max="9999" step="1"')) + field("購入日", input("purchase", p.purchase, "date")) + field("購入店舗", input("store", p.store, "text", 'maxlength="120"')) + field("購入金額（1着・円）", input("price", p.price, "number", 'min="0" max="100000000" step="1"')) : !id ? `<div class="wide"><h3>最初の在庫</h3><p class="muted">同じ購入・期限情報の個数をまとめて登録できます。</p></div>${field("個数", input("qty", 1, "number", 'required min="1" max="99" step="1"'))}${unitFields()}` : ""}<div class="wide"><div class="row between"><h3>ラベル</h3>${btn("＋ 新規ラベル", "inlineLabel", "", "linkbtn")}</div><div id="labelChecks" class="chips">${labelChoices(kind, p.labels)}</div></div>${field("メモ", `<textarea name="memo" maxlength="2000">${esc(p.memo)}</textarea>`, true)}</div><div id="duplicateHint"></div><div class="actions"><button type="submit" class="primary">保存する</button>${btn("キャンセル", id ? "detail" : "close", attr("id", id))}</div></form>`,
+    `${title(id ? "商品情報を編集" : "新しい商品を登録", kindNames[kind])}<form id="productForm" ${attr("kind", kind)} ${attr("id", id)}><div class="photoarea row"><div id="photoPreview">${safePhoto(photoDraft) ? `<img class="preview" src="${photoDraft}">` : '<span class="muted">写真なし</span>'}</div><div class="grow">${field("写真（1枚）", '<input type="file" id="photoFile" accept="image/*">')}${btn("写真を外す", "removePhoto", "", "linkbtn")}</div></div><div class="fields">${field("商品名（必須）", input("name", p.name, "text", 'required maxlength="120"'), true)}${field("ブランド", input("brand", p.brand, "text", 'maxlength="120"'))}${field(kind === "clothes" ? "カラー" : "色番号・種類", input("color", p.color, "text", kind === "clothes" ? 'maxlength="80" list="clothingColors"' : 'maxlength="80" placeholder="例：しっとり、21N、シカ"') + (kind === "clothes" ? colorSuggestions() : ""))}${kind === "cosme" ? field("内容量", input("volume", p.volume || "", "text", 'maxlength="60" placeholder="例：150ml、30g"')) : ""}${kind === "clothes" ? field("サイズ", input("size", p.size, "text", 'maxlength="60"')) + field("所有個数", input("qty", p.qty, "number", 'required min="1" max="9999" step="1"')) + field("購入日", input("purchase", p.purchase, "date")) + field("購入店舗", input("store", p.store, "text", 'maxlength="120"')) + field("購入金額（1着・円）", input("price", p.price, "number", 'min="0" max="100000000" step="1"')) : !id ? `<div class="wide"><h3>最初の在庫</h3><p class="muted">同じ購入・期限情報の個数をまとめて登録できます。</p></div>${field("個数", input("qty", 1, "number", 'required min="1" max="99" step="1"'))}${unitFields()}` : ""}<div class="wide"><div class="row between"><h3>ラベル</h3>${btn("＋ 新規ラベル", "inlineLabel", "", "linkbtn")}</div><div id="labelChecks" class="chips">${labelChoices(kind, p.labels)}</div></div>${field("メモ", `<textarea name="memo" maxlength="2000">${esc(p.memo)}</textarea>`, true)}</div><div id="duplicateHint"></div><div class="actions"><button type="submit" class="primary">保存する</button>${btn("キャンセル", id ? "detail" : "close", attr("id", id))}</div></form>`,
   );
   updateDeadline();
 }
@@ -338,7 +349,7 @@ function settingsPage() {
     )
     .join(
       "",
-    )}</div><p class="muted subhead">ブラックはダーク配色です。ほかの背景色は表示モードを切り替えられます。</p></div><div class="card"><h3>ラベル管理</h3><div class="actions">${btn("服のラベル", "labels", attr("kind", "clothes"))}${btn("コスメのラベル", "labels", attr("kind", "cosme"))}</div></div><div class="card"><h3>バックアップ</h3><p class="muted">写真と設定を含め、JSONとして保存します。復元は同じIDの商品を上書きし、ほかの商品は維持します。</p><div class="actions">${btn("書き出し", "export")}${btn("読み込み", "import")}</div><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p class="muted" style="text-align:center;margin:22px">diamond-stock v1.0.4</p>`;
+    )}</div><p class="muted subhead">ブラックはダーク配色です。ほかの背景色は表示モードを切り替えられます。</p></div><div class="card"><h3>ラベル管理</h3><div class="actions">${btn("服のラベル", "labels", attr("kind", "clothes"))}${btn("コスメのラベル", "labels", attr("kind", "cosme"))}</div></div><div class="card"><h3>バックアップ</h3><p class="muted">写真と設定を含め、JSONとして保存します。復元は同じIDの商品を上書きし、ほかの商品は維持します。</p><div class="actions">${btn("書き出し", "export")}${btn("読み込み", "import")}</div><input type="file" id="backupFile" accept=".json,application/json" hidden></div><p class="muted" style="text-align:center;margin:22px">diamond-stock v1.0.5</p>`;
 }
 function labelManager(kind) {
   show(
@@ -761,6 +772,13 @@ document.addEventListener("submit", async (e) => {
     if (submit) submit.disabled = false;
   }
 });
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-color-suggestion]");
+  if (b && $("productForm")) {
+    $("productForm").elements.color.value = b.dataset.colorSuggestion;
+    duplicateHint();
+  }
+});
 document.addEventListener("input", (e) => {
   const t = e.target;
   if (t.id === "query") {
@@ -775,7 +793,12 @@ document.addEventListener("change", async (e) => {
   const t = e.target;
   try {
     if (["opened", "expiry", "months"].includes(t.name)) updateDeadline();
-    if (t.matches("[data-filter]")) {
+    if (t.matches("[data-color-filter]")) {
+      filter[page].colors = [
+        ...main.querySelectorAll("[data-color-filter]:checked"),
+      ].map((el) => el.value);
+      $("itemResults").innerHTML = itemResults(page);
+    } else if (t.matches("[data-filter]")) {
       filter[page][t.name] = t.value;
       $("itemResults").innerHTML = itemResults(page);
     } else if (t.matches("[data-setting]"))

@@ -1,10 +1,10 @@
-const CACHE = "diamond-stock-v1.0.4";
+const CACHE = "diamond-stock-v1.0.5";
 const CORE = [
   "./",
   "./index.html",
-  "./style.css?v=104",
-  "./app.js?v=104",
-  "./model.js",
+  "./style.css?v=105",
+  "./app.js?v=105",
+  "./model.js?v=105",
   "./storage.js?v=104",
   "./cloud.js?v=104",
   "./firebase-config.js?v=104",
